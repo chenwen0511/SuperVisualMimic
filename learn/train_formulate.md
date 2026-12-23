@@ -370,25 +370,29 @@ decoder 只认 32 维 latent。如果 tracker 的 latent 表示“现在该撑�
 
 这些是论文方法和默认配方里最常碰到的数。
 
-| 项目 | 数值 |
-| --- | --- |
-| 机器人 | Unitree G1，29 个驱动关节 |
-| 控制频率 | 50 Hz |
-| 并行环境 | 4,096 |
-| tracker / 视觉 比例 | 各一半 |
-| 本体历史 | 10 步 |
-| 深度图 | 58 × 87 |
-| 相机延迟 | 3–4 个控制步 |
-| latent 维度 | 32，经 \(\tanh\) |
-| 世界模型 | 3 层 × 2048 的 MLP |
-| 世界模型预测步数 | 8 |
-| 想象步数 \(H\) | 32 |
-| 探索噪声 | 高斯，标准差 0.1 |
-| replay buffer | 每个环境最近 1,000 步 |
-| 学习率 | \(2\times 10^{-4}\) |
-| 优化器 | MLP 隐层用 Muon，其余用 Adam |
-| Parkour16 | 90,000 iteration，约 6.9 小时 |
-| PHP5 | 20,000 iteration，约 1.6–2 小时 |
+| 项目              | 数值                  |
+| --------------- | ------------------- |
+| 机器人             | Unitree G1，29 个驱动关节 |
+| 控制频率            | 50 Hz               |
+| 并行环境            | 4,096               |
+| tracker / 视觉 比例 | 各一半                 |
+| 本体历史            | 10 步                |
+| 深度图             | 58 × 87             |
+| 相机延迟            | 3–4 个控制步            |
+| latent 维度       | 32，经 \(\tanh\)      |
+| 世界模型            | 3 层 × 2048 的 MLP    |
+| 世界模型预测步数        |                     |
+
+|               |                             |
+| ------------- | --------------------------- |
+|               | 8                           |
+| 想象步数 \(H\)    | 32                          |
+| 探索噪声          | 高斯，标准差 0.1                  |
+| replay buffer | 每个环境最近 1,000 步              |
+| 学习率           | \(2\times 10^{-4}\)         |
+| 优化器           | MLP 隐层用 Muon，其余用 Adam       |
+| Parkour16     | 90,000 iteration，约 6.9 小时   |
+| PHP5          | 20,000 iteration，约 1.6–2 小时 |
 
 训练入口：
 
@@ -404,21 +408,21 @@ uv run svm train --clips php5 --runner.max-iterations 20001 --runner.snapshot-in
 第一次读代码，建议按“先看循环，再看零件”：
 
 1. `src/supervisualmimic/scripts/train.py`  
-   训练从哪启动，recipe 怎么变成一次 run。
+训练从哪启动，recipe 怎么变成一次 run。
 2. `src/supervisualmimic/recipes.py`  
-   `ours` 到底打开了哪些开关：视觉相机、一半 tracker、10 步历史。
+`ours` 到底打开了哪些开关：视觉相机、一半 tracker、10 步历史。
 3. `src/supervisualmimic/runners/runner.py` 的 `run()`  
-   采集一步 → 按比例更新世界模型 → 更新策略。
+采集一步 → 按比例更新世界模型 → 更新策略。
 4. `src/supervisualmimic/learners/wm_learner.py`  
-   世界模型怎样用 8 步预测误差来学。
+世界模型怎样用 8 步预测误差来学。
 5. `src/supervisualmimic/envs/world_model_env.py`  
-   想象环境的一步：动力学、奖励、终止。
+想象环境的一步：动力学、奖励、终止。
 6. `src/supervisualmimic/learners/policy_learner.py`  
-   32 步 BPTT、critic、策略更新。
+32 步 BPTT、critic、策略更新。
 7. `src/supervisualmimic/models.py`  
-   `Dynamics`、`DepthEncoder`、`MultiEncoderAE`。
+`Dynamics`、`DepthEncoder`、`MultiEncoderAE`。
 8. `src/supervisualmimic/terrain/depth.py` 和 `terrain/features.py`  
-   深度图和身体探针分别怎么算。
+深度图和身体探针分别怎么算。
 
 对照论文时，先看第 3 节 Method 和附录 Algorithm 1，再回头看上面这些文件，会对得上。
 
