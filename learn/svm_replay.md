@@ -127,6 +127,19 @@ uv run svm replay \
 一份 clip 就是：**一段示范动作 + 这段动作要跨过的箱子地形。**  
 `svm replay` 看到的是这份示范本身，不是策略自己做出来的动作。
 
+A2D 货架抓取用另一条入口。先把场景转成 MuJoCo，再播 `pick_item.py` 导出的轨迹：
+
+```bash
+/home/ubuntu/stephen/05-venv/env_isaacsim/bin/python \
+  tools/pickmimic/usd_to_mjcf.py
+
+uv run svm pick-replay \
+  --traj /home/ubuntu/stephen/03-data/pick_traj/supermarket_shelf_16__Item_01.npz \
+  --output-file learn/videos/pick_replay.mp4
+```
+
+字段约定见 `learn/pickmimic/data_align.md`。
+
 ### 本机已经回放过的一条
 
 数据到位后，回放了 `php5` 测试集里的 76 cm 高速攀爬：

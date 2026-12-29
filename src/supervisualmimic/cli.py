@@ -48,6 +48,10 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "supervisualmimic.scripts.replay_reference",
     "render a clip over its boxes, without physics",
   ),
+  "pick-replay": (
+    "supervisualmimic.scripts.replay_pick",
+    "render an A2D pick clip on the converted shelf, without physics",
+  ),
   "wm-diagnostics": (
     "supervisualmimic.scripts.wm_diagnostics",
     "the world model's prediction error against the simulator",

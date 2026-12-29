@@ -88,6 +88,11 @@ A clip set is a directory `data/<set>/` with `train/` and `test/`.
 `uv run svm replay --motion-file <clip> --output-file replay.mp4` renders a
 clip over its boxes without physics, to check that the two line up.
 
+`uv run svm pick-replay --traj <clip.npz> --output-file pick_replay.mp4`
+renders an A2D shelf-pick clip on the converted MuJoCo scene, without physics.
+Convert the Isaac assets first with `tools/pickmimic/usd_to_mjcf.py`. Field
+layout is in `learn/pickmimic/data_align.md`.
+
 ## Where the clips come from
 
 Every motion was generated with the motion matcher of

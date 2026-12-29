@@ -51,7 +51,7 @@ SuperVisualMimic 的核心范式是：**可微世界模型（解析梯度） + �
 
 ## 3. SMT 料盘场景的最小系统设计
 
-总体架构沿用 [docs/pickmimic_design.md](pickmimic_design.md) 的多编码器 + 共享解码器范式，**部署策略不输入显式时间/进度，只使用本体历史、视觉和目标信息**。
+总体架构沿用 [pickmimic_design.md](pickmimic_design.md) 的多编码器 + 共享解码器范式，**部署策略不输入显式时间/进度，只使用本体历史、视觉和目标信息**。
 
 ### 3.1 目标指定（上游接口）
 - 在 PTL 货架场景中，“抓哪一盘”通常由 MES/WMS 订单或 PTL 亮灯槽位决定，不需要策略自己猜任务意图。
