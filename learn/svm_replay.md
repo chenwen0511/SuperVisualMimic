@@ -134,11 +134,20 @@ A2D 货架抓取用另一条入口。先把场景转成 MuJoCo，再播 `pick_it
   tools/pickmimic/usd_to_mjcf.py
 
 uv run svm pick-replay \
-  --traj /home/ubuntu/stephen/03-data/pick_traj/supermarket_shelf_16__Item_01.npz \
+  --traj data/pick/pick_traj/supermarket_shelf_16__Item_01.npz \
   --output-file learn/videos/pick_replay.mp4
 ```
 
-字段约定见 `learn/pickmimic/data_align.md`。
+回放视频是 4×3 等大窗口：总览、头部相机、左腕相机、右腕相机，各自给出 RGB、depth 和目标物体 mask。字段约定见 `learn/pickmimic/data_align.md`。
+
+桌面示范训练和闭环部署用另外两条入口：
+
+```bash
+uv run svm pick-train --hand both --iterations 2000
+uv run svm pick-deploy --hand both --seconds 8 --images live
+```
+
+`pick-deploy` 把左右手学生视频写到 `learn/videos/pick_deploy/`。
 
 ### 本机已经回放过的一条
 

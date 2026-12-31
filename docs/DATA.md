@@ -90,8 +90,28 @@ clip over its boxes without physics, to check that the two line up.
 
 `uv run svm pick-replay --traj <clip.npz> --output-file pick_replay.mp4`
 renders an A2D shelf-pick clip on the converted MuJoCo scene, without physics.
-Convert the Isaac assets first with `tools/pickmimic/usd_to_mjcf.py`. Field
-layout is in `learn/pickmimic/data_align.md`.
+The video is a 4x3 grid of equal windows: overview, head camera, left wrist,
+and right wrist, each with RGB, depth, and the target-object mask. Pick scenes, clips, and scripts live in `data/pick/`. Convert the Isaac
+assets first with `tools/pickmimic/usd_to_mjcf.py`. Field layout is in
+`learn/pickmimic/data_align.md`.
+
+`data/pick/pick_traj/` also holds 39 converted desk demos from robotRL
+`fixed-desk11-15`: Desk11-15, left and right hand, named
+`supermarket_desk_<n>__<item>__<hand>.npz`. Convert them again with
+`tools/pickmimic/convert_robotrl_clip.py`.
+
+Train one or both PickMimic hands on those desk clips, then deploy the
+student in the converted Desk11 MuJoCo scene:
+
+```bash
+uv run svm pick-train --hand both --iterations 2000
+uv run svm pick-deploy --hand both --seconds 8 --images live
+```
+
+`pick-deploy` writes `learn/videos/pick_deploy/{left,right}_student.mp4`.
+The deploy plant is kinematic: the torso stays at the recorded lift height,
+the gripper closes until the pads meet the object, and the held object
+follows the TCP.
 
 ## Where the clips come from
 

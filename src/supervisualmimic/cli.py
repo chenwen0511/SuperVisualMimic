@@ -52,6 +52,14 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "supervisualmimic.scripts.replay_pick",
     "render an A2D pick clip on the converted shelf, without physics",
   ),
+  "pick-train": (
+    "supervisualmimic.scripts.train_pick",
+    "train a PickMimic hand on the recorded desk clips",
+  ),
+  "pick-deploy": (
+    "supervisualmimic.scripts.deploy_pick",
+    "run a trained pick student in MuJoCo and write a video",
+  ),
   "wm-diagnostics": (
     "supervisualmimic.scripts.wm_diagnostics",
     "the world model's prediction error against the simulator",

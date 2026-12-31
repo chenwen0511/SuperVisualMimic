@@ -35,6 +35,11 @@ def data_dir() -> Path:
   return home() / "data"
 
 
+def pick_dir() -> Path:
+  """A2D pick scenes, clips, and converted MuJoCo assets."""
+  return data_dir() / "pick"
+
+
 def external_dir() -> Path:
   return home() / "external"
 

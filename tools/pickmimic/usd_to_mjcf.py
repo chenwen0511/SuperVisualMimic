@@ -17,9 +17,10 @@ import numpy as np
 from PIL import Image
 from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdShade
 
-DEFAULT_SCENE = "/home/ubuntu/stephen/03-data/scene_assert/supermarket_shelf_16.usda"
+_REPO = Path(__file__).resolve().parents[2]
+DEFAULT_SCENE = str(_REPO / "data" / "pick" / "scene_assert" / "supermarket_shelf_16.usda")
 DEFAULT_ROBOT = "/home/ubuntu/stephen/robots/A2D_physics.usd"
-DEFAULT_OUT = "/home/ubuntu/stephen/03-data/mujoco_assets/a2d_shelf16"
+DEFAULT_OUT = str(_REPO / "data" / "pick" / "mujoco_assets" / "a2d_shelf16")
 ROBOT_PRIM = "/ShelfPick/Robot"
 ITEM_BODY = "/Root/ForegroundGoods/Position_01_S0631/Item_01/Asset/Geom/body"
 PICK_BOX = ((1.55, 20.30, 0.00), (2.85, 21.55, 1.70))
@@ -30,6 +31,16 @@ def parse_args():
   parser.add_argument("--scene", default=DEFAULT_SCENE)
   parser.add_argument("--robot", default=DEFAULT_ROBOT)
   parser.add_argument("--out-dir", default=DEFAULT_OUT)
+  parser.add_argument("--item-body", default=ITEM_BODY)
+  parser.add_argument(
+    "--pick-box",
+    nargs=6,
+    type=float,
+    metavar=("XMIN", "YMIN", "ZMIN", "XMAX", "YMAX", "ZMAX"),
+    default=None,
+    help="World AABB of meshes to keep. Defaults to the shelf pick box.",
+  )
+  parser.add_argument("--model-name", default="a2d_shelf16")
   return parser.parse_args()
 
 
@@ -318,6 +329,11 @@ def export_mesh_parts(
   return exported
 
 
+def _is_wrist_camera_mesh(prim: Usd.Prim) -> bool:
+  path = str(prim.GetPath())
+  return "D405" in path or "CTAG2F120S" in path
+
+
 def collect_body_meshes(body: Usd.Prim, child_bodies: set[str]):
   meshes = []
   for prim in Usd.PrimRange(body):
@@ -330,10 +346,13 @@ def collect_body_meshes(body: Usd.Prim, child_bodies: set[str]):
       meshes.append(prim)
   visuals = [m for m in meshes if m.GetName() == "visuals"]
   collisions = [m for m in meshes if m.GetName() == "collisions"]
+  camera_meshes = [
+    m for m in meshes if m not in visuals and m not in collisions and _is_wrist_camera_mesh(m)
+  ]
   if visuals:
-    return visuals
+    return visuals + camera_meshes
   if collisions:
-    return collisions
+    return collisions + camera_meshes
   return meshes
 
 
@@ -486,6 +505,44 @@ def build_robot(robot_stage: Usd.Stage, mesh_dir: Path, bank: TextureBank):
   return bodies, roots, children, joint_of, mesh_files
 
 
+def camera_fovy_deg(cam: UsdGeom.Camera) -> float:
+  focal = float(cam.GetFocalLengthAttr().Get() or 0.0)
+  vaperture = float(cam.GetVerticalApertureAttr().Get() or 0.0)
+  if focal <= 1e-8 or vaperture <= 1e-8:
+    return 45.0
+  return math.degrees(2.0 * math.atan(vaperture / (2.0 * focal)))
+
+
+def body_cameras(body_prim: Usd.Prim, child_bodies: set[str]) -> list[Usd.Prim]:
+  """Cameras rigidly attached to ``body_prim``, excluding nested child bodies."""
+  found = []
+
+  def walk(prim: Usd.Prim):
+    for child in prim.GetChildren():
+      path = str(child.GetPath())
+      if path in child_bodies:
+        continue
+      if child.IsA(UsdGeom.Camera):
+        found.append(child)
+      walk(child)
+
+  walk(body_prim)
+  return found
+
+
+def emit_camera(cam_prim: Usd.Prim, body_prim: Usd.Prim, indent: int) -> str:
+  cam_pos, cam_quat = world_pose(cam_prim)
+  body_pos, body_quat = world_pose(body_prim)
+  inv_p, inv_q = invert_pose(body_pos, body_quat)
+  rel_pos, rel_quat = mul_pose(inv_p, inv_q, cam_pos, cam_quat)
+  fovy = camera_fovy_deg(UsdGeom.Camera(cam_prim))
+  pad = "  " * indent
+  return (
+    f'{pad}<camera name="{cam_prim.GetName()}" pos="{fmt(rel_pos)}" '
+    f'quat="{fmt(rel_quat)}" fovy="{fovy:.8g}"/>'
+  )
+
+
 def emit_body(
   path: str,
   bodies,
@@ -536,6 +593,9 @@ def emit_body(
       f'{pad}  <geom type="mesh" mesh="{part["name"]}" '
       f'contype="0" conaffinity="0" group="1" rgba="{rgba_text(part["rgba"])}"{mat_attr}/>'
     )
+  child_bodies = set(bodies)
+  for cam_prim in body_cameras(prim, child_bodies - {path}):
+    lines.append(emit_camera(cam_prim, prim, indent + 1))
   for child in children.get(path, []):
     lines.extend(
       emit_body(child, bodies, children, joint_of, mesh_files, indent + 1, robot_stage)
@@ -563,14 +623,20 @@ def aabb_hits(prim: Usd.Prim, box_min, box_max) -> bool:
   )
 
 
-def export_scene_meshes(scene_stage: Usd.Stage, mesh_dir: Path, bank: TextureBank):
+def export_scene_meshes(
+  scene_stage: Usd.Stage,
+  mesh_dir: Path,
+  bank: TextureBank,
+  item_body: str = ITEM_BODY,
+  pick_box: tuple[tuple[float, float, float], tuple[float, float, float]] = PICK_BOX,
+):
   static_assets = []
   item_asset = None
-  box_min, box_max = PICK_BOX
+  box_min, box_max = pick_box
   world = UsdGeom.Xform.Define(scene_stage, "/__pick_world_frame")
   world_prim = world.GetPrim()
 
-  item_prim = scene_stage.GetPrimAtPath(ITEM_BODY)
+  item_prim = scene_stage.GetPrimAtPath(item_body)
   if item_prim:
     item_parts = []
     mesh_id = 0
@@ -592,7 +658,7 @@ def export_scene_meshes(scene_stage: Usd.Stage, mesh_dir: Path, bank: TextureBan
   index = 0
   for prim in scene_stage.Traverse():
     path = str(prim.GetPath())
-    if path.startswith(ROBOT_PRIM) or path.startswith(ITEM_BODY):
+    if path.startswith(ROBOT_PRIM) or path.startswith(item_body):
       continue
     if not prim.IsA(UsdGeom.Mesh):
       continue
@@ -648,13 +714,19 @@ def main():
     raise SystemExit("无法打开 USD")
 
   bodies, roots, children, joint_of, mesh_files = build_robot(robot_stage, mesh_dir, bank)
-  static_assets, item_asset = export_scene_meshes(scene_stage, mesh_dir, bank)
+  pick_box = PICK_BOX
+  if args.pick_box is not None:
+    xmin, ymin, zmin, xmax, ymax, zmax = args.pick_box
+    pick_box = ((xmin, ymin, zmin), (xmax, ymax, zmax))
+  static_assets, item_asset = export_scene_meshes(
+    scene_stage, mesh_dir, bank, item_body=args.item_body, pick_box=pick_box
+  )
 
   robot_prim = scene_stage.GetPrimAtPath(ROBOT_PRIM)
   robot_pos, robot_quat = world_pose(robot_prim)
 
   lines = [
-    '<mujoco model="a2d_shelf16">',
+    f'<mujoco model="{args.model_name}">',
     '  <compiler angle="radian" meshdir="meshes" texturedir="textures" autolimits="true"/>',
     '  <option timestep="0.002" gravity="0 0 -9.81"/>',
     "  <asset>",
@@ -681,6 +753,7 @@ def main():
     "  <visual>",
     '    <headlight ambient="0.45 0.45 0.45" diffuse="0.55 0.55 0.55" specular="0.1 0.1 0.1"/>',
     '    <global offwidth="1280" offheight="720"/>',
+    '    <map znear="0.001" zfar="50"/>',
     "  </visual>",
     "  <worldbody>",
     '    <light pos="2.2 20.8 2.4" dir="0 0 -1" diffuse="0.8 0.8 0.8"/>',
@@ -717,7 +790,7 @@ def main():
       mat_attr = f' material="{part["material"]}"' if part["material"] else ""
       mass_attr = ' mass="0.5"' if i == 0 else ' mass="0.01"'
       lines.append(
-        f'      <geom type="mesh" mesh="{part["name"]}"{mass_attr} '
+        f'      <geom name="item_01_{i:02d}" type="mesh" mesh="{part["name"]}"{mass_attr} '
         f'rgba="{rgba_text(part["rgba"])}"{mat_attr}/>'
       )
     lines.append("    </body>")
